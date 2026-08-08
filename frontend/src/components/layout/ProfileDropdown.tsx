@@ -34,11 +34,17 @@ export const ProfileDropdown: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-taupe/15 transition-all text-left cursor-pointer"
       >
-        <img
-          src={user.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=120'}
-          alt={user.name}
-          className="w-8.5 h-8.5 rounded-full object-cover border border-taupe/30"
-        />
+        {user.avatar ? (
+          <img
+            src={user.avatar}
+            alt={user.name}
+            className="w-8.5 h-8.5 rounded-full object-cover border border-taupe/30"
+          />
+        ) : (
+          <div className="w-8.5 h-8.5 rounded-full border border-taupe/30 bg-cream flex items-center justify-center">
+            <span className="text-sm font-extrabold text-walnut">{user.name?.charAt(0)}</span>
+          </div>
+        )}
         <div className="hidden md:flex flex-col text-left">
           <span className="text-xs font-semibold text-primary-text leading-none truncate">
             {user.name}
@@ -97,6 +103,17 @@ export const ProfileDropdown: React.FC = () => {
                 >
                   <Shield size={14} className="text-mocha" />
                   <span>My Portal Home</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsOpen(false);
+                    navigate(`/${user.role}/profile`, { state: { edit: true } });
+                  }}
+                  className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium text-primary-text hover:bg-taupe/10 transition-colors cursor-pointer"
+                >
+                  <User size={14} className="text-taupe" />
+                  <span>Edit Profile</span>
                 </button>
                 
                 <button

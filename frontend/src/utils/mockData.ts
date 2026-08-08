@@ -95,7 +95,6 @@ export const mockUsers: User[] = [
     role: 'student',
     department: 'Computer Science & Engineering',
     regNo: 'AP21110010245',
-    avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=120',
     batch: 'Class of 2026',
     phone: '+91 98765 43210',
     program: 'Bachelor of Technology (B.Tech)',
@@ -110,7 +109,6 @@ export const mockUsers: User[] = [
     role: 'faculty',
     department: 'Computer Science & Engineering',
     designation: 'Associate Professor',
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=120',
     phone: '+91 91234 56789',
     program: 'Postgraduate & Research',
     gradYear: 'N/A',
@@ -124,7 +122,6 @@ export const mockUsers: User[] = [
     role: 'hod',
     department: 'Computer Science & Engineering',
     designation: 'Head of Department',
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=120',
     phone: '+91 90123 45678',
     program: 'CSE Administration',
     gradYear: 'N/A',
@@ -136,7 +133,6 @@ export const mockUsers: User[] = [
     name: 'Srikanth T.',
     email: 'admin@srmap.edu.in',
     role: 'admin',
-    avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=120',
     phone: '+91 89012 34567',
     program: 'IT Operations',
     gradYear: 'N/A',
@@ -157,8 +153,8 @@ export const mockGraduateOutcomes: GraduateOutcome[] = [
   },
   {
     code: 'GO-2',
-    title: 'Problem Analysis',
-    description: 'Identify, formulate, and analyze complex engineering problems reaching substantiated conclusions using mathematical principles.',
+    title: 'Professional Ethics',
+    description: 'Demonstrate integrity and ethical responsibility in professional practice.',
     threshold: 75,
     attainmentCSE: 78,
     attainmentECE: 72,
@@ -166,8 +162,8 @@ export const mockGraduateOutcomes: GraduateOutcome[] = [
   },
   {
     code: 'GO-3',
-    title: 'Design & Development',
-    description: 'Design solutions for complex engineering problems and design system components or processes that meet public health and safety needs.',
+    title: 'Industry Placement',
+    description: 'Secure employment or pursue higher studies upon graduation.',
     threshold: 75,
     attainmentCSE: 81,
     attainmentECE: 74,
@@ -175,31 +171,14 @@ export const mockGraduateOutcomes: GraduateOutcome[] = [
   },
   {
     code: 'GO-4',
-    title: 'Conduct Investigations',
+    title: 'Research & Innovation',
     description: 'Use research-based knowledge and research methods including design of experiments, analysis, and interpretation of data.',
     threshold: 70,
     attainmentCSE: 72,
     attainmentECE: 68,
     attainmentME: 65
   },
-  {
-    code: 'GO-5',
-    title: 'Modern Tool Usage',
-    description: 'Create, select, and apply appropriate techniques, resources, and modern engineering and IT tools including prediction and modeling.',
-    threshold: 80,
-    attainmentCSE: 88,
-    attainmentECE: 82,
-    attainmentME: 78
-  },
-  {
-    code: 'GO-6',
-    title: 'Engineer & Society',
-    description: 'Apply reasoning informed by the contextual knowledge to assess societal, health, safety, legal and cultural issues.',
-    threshold: 70,
-    attainmentCSE: 75,
-    attainmentECE: 71,
-    attainmentME: 73
-  }
+  
 ];
 
 export const mockDepartments: Department[] = [
@@ -246,7 +225,7 @@ export const mockAchievements: Achievement[] = [
     fileUrl: '#',
     fileName: 'aws_solutions_architect.pdf',
     fileSize: '1.4 MB',
-    goMapping: ['GO-1', 'GO-5'],
+    goMapping: ['GO-1'],
     status: 'verified',
     verificationDate: '2026-03-20',
     verifiedBy: 'Dr. Rajeshwari K.',
@@ -269,7 +248,7 @@ export const mockAchievements: Achievement[] = [
     fileUrl: '#',
     fileName: 'google_internship_certificate.pdf',
     fileSize: '2.1 MB',
-    goMapping: ['GO-3', 'GO-5'],
+    goMapping: ['GO-3'],
     status: 'verified',
     verificationDate: '2026-06-01',
     verifiedBy: 'Dr. Rajeshwari K.',
@@ -355,7 +334,7 @@ export const mockAchievements: Achievement[] = [
     fileUrl: '#',
     fileName: 'intel_vlsi_academy.pdf',
     fileSize: '2.5 MB',
-    goMapping: ['GO-1', 'GO-5'],
+    goMapping: ['GO-1'],
     status: 'rejected',
     verificationDate: '2026-02-28',
     verifiedBy: 'Dr. V. S. Rao',
@@ -501,7 +480,7 @@ export const successStories = [
     batch: 'Class of 2025',
     destination: 'Software Engineer @ Microsoft Redmond',
     achievement: 'Secured full-time international placement, publishing 2 IEEE papers in Blockchain security.',
-    outcomes: ['GO-1', 'GO-3', 'GO-5'],
+    outcomes: ['GO-1', 'GO-3'],
     image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=120'
   },
   {
@@ -521,7 +500,7 @@ export const successStories = [
     batch: 'Class of 2024',
     destination: 'R&D Engineer @ Tesla India',
     achievement: 'Designed automated chassis cooling module during a 6-month internship, converted to PPO.',
-    outcomes: ['GO-3', 'GO-5'],
+    outcomes: ['GO-3'],
     image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=120'
   }
 ];

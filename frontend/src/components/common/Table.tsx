@@ -16,6 +16,8 @@ interface TableProps<T> {
   filterField?: (row: T) => string;
   filterOptions?: { value: string; label: string }[];
   itemsPerPage?: number;
+  defaultFilterValue?: string;
+  onFilterChange?: (val: string) => void;
 }
 
 export function Table<T>({
@@ -26,9 +28,30 @@ export function Table<T>({
   filterField,
   filterOptions,
   itemsPerPage = 5,
+  defaultFilterValue = 'all',
+  onFilterChange,
 }: TableProps<T>) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterValue, setFilterValue] = useState('all');
+  
+  // Use controlled or uncontrolled filter state
+  const [internalFilterValue, setInternalFilterValue] = useState(defaultFilterValue);
+  
+  // Sync if prop changes
+  React.useEffect(() => {
+    if (defaultFilterValue !== internalFilterValue) {
+      setInternalFilterValue(defaultFilterValue);
+      setCurrentPage(1);
+    }
+  }, [defaultFilterValue]);
+
+  const filterValue = defaultFilterValue !== undefined ? defaultFilterValue : internalFilterValue;
+  
+  const handleFilterChange = (val: string) => {
+    setInternalFilterValue(val);
+    if (onFilterChange) onFilterChange(val);
+    setCurrentPage(1);
+  };
+  
   const [currentPage, setCurrentPage] = useState(1);
 
   // Apply Search and Filter
@@ -83,10 +106,7 @@ export function Table<T>({
               <span className="text-xs text-secondary-text font-medium">Filter:</span>
               <select
                 value={filterValue}
-                onChange={(e) => {
-                  setFilterValue(e.target.value);
-                  setCurrentPage(1);
-                }}
+                onChange={(e) => handleFilterChange(e.target.value)}
                 className="rounded-lg border border-taupe/35 text-xs bg-transparent px-3 py-1.5 focus:border-mocha focus:ring-mocha/25 text-primary-text"
               >
                 <option value="all">All Records</option>

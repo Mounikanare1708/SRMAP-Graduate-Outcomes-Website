@@ -231,10 +231,25 @@ export const StatsDetailDrawer: React.FC<StatsDetailDrawerProps> = ({
               </div>
             </div>
             <div className="flex space-x-2">
-              <button className="p-1.5 rounded-lg bg-[#FFDBBB]/40 hover:bg-[#FFDBBB] text-[#664930] transition-colors cursor-pointer" title="Preview">
+              <button 
+                onClick={() => window.open(`http://localhost:5000${ach.fileUrl}`, '_blank')}
+                className="p-1.5 rounded-lg bg-[#FFDBBB]/40 hover:bg-[#FFDBBB] text-[#664930] transition-colors cursor-pointer" 
+                title="Preview"
+              >
                 <Eye size={14} />
               </button>
-              <button className="p-1.5 rounded-lg bg-[#FFDBBB]/40 hover:bg-[#FFDBBB] text-[#664930] transition-colors cursor-pointer" title="Download">
+              <button 
+                onClick={() => {
+                  const link = document.createElement('a');
+                  link.href = `http://localhost:5000${ach.fileUrl}`;
+                  link.download = ach.fileName;
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+                }}
+                className="p-1.5 rounded-lg bg-[#FFDBBB]/40 hover:bg-[#FFDBBB] text-[#664930] transition-colors cursor-pointer" 
+                title="Download"
+              >
                 <Download size={14} />
               </button>
             </div>

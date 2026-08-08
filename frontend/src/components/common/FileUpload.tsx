@@ -3,9 +3,12 @@ import { UploadCloud, File, X, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface FileUploadProps {
-  onFileSelect: (file: { name: string; size: string } | null) => void;
+  onFileSelect: (file: { name: string; size: string; originalFile: File } | null) => void;
   acceptedTypes?: string[];
   maxSizeMB?: number;
+  label?: string;
+  selectedFile?: any;
+  error?: string;
 }
 
 export const FileUpload: React.FC<FileUploadProps> = ({
@@ -54,6 +57,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
           onFileSelect({
             name: file.name,
             size: formatFileSize(file.size),
+            originalFile: file,
           });
           return 100;
         }

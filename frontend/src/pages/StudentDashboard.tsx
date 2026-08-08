@@ -37,12 +37,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ defaultTab }
   const [issuer, setIssuer] = useState('');
   const [date, setDate] = useState('');
   const [goMapping, setGoMapping] = useState<string[]>([]);
-  const [fileData, setFileData] = useState<{ name: string; size: string } | null>(null);
+  const [fileData, setFileData] = useState<{ name: string; size: string; originalFile: File } | null>(null);
   const [extraField1, setExtraField1] = useState('');
   const [extraField2, setExtraField2] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const studentAchievements = achievements.filter(a => a.studentId === user?.id);
+  // The API already returns only this student's achievements (scoped by JWT user).
+  // No need to filter by studentId — just use all achievements directly.
+  const studentAchievements = achievements;
   const totalCount = studentAchievements.length;
   const verifiedCount = studentAchievements.filter(a => a.status === 'verified').length;
   const pendingCount = studentAchievements.filter(a => a.status === 'pending').length;
@@ -52,7 +54,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ defaultTab }
   const placementCount = studentAchievements.filter(a => a.category === 'placement').length;
 
   // GO scores
-  const goCoverage: Record<string, number> = { 'GO-1': 0, 'GO-2': 0, 'GO-3': 0, 'GO-4': 0, 'GO-5': 0, 'GO-6': 0 };
+  const goCoverage: Record<string, number> = { 'GO-1': 0, 'GO-2': 0, 'GO-3': 0, 'GO-4': 0 };
   studentAchievements.filter(a => a.status === 'verified').forEach(a => {
     a.goMapping.forEach(go => { if (go in goCoverage) goCoverage[go] = Math.min(100, goCoverage[go] + 20); });
   });
@@ -75,7 +77,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ defaultTab }
     return Object.keys(e).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
     const details: Record<string, string> = {};
@@ -87,10 +89,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ defaultTab }
     if (category === 'internship' && extraField2) details['Stipend'] = extraField2;
     if (category === 'higher_studies' && extraField1) details['University'] = extraField1;
     if (category === 'higher_studies' && extraField2) details['Program Admitted'] = extraField2;
-    addAchievement({ category, title, issuer, date, fileName: fileData!.name, fileSize: fileData!.size, goMapping, details });
-    setIsModalOpen(false);
-    setTitle(''); setIssuer(''); setDate(''); setGoMapping([]); setFileData(null); setExtraField1(''); setExtraField2('');
-    setErrors({});
+    if (category === 'certification' && extraField1) details['Credential ID'] = extraField1;
+    if (category === 'certification' && extraField2) details['Expiry Date'] = extraField2;
+    try {
+      await addAchievement({ category, title, issuer, date, fileName: fileData!.name, fileSize: fileData!.size, file: fileData!.originalFile, goMapping, details });
+      setIsModalOpen(false);
+      setTitle(''); setIssuer(''); setDate(''); setGoMapping([]); setFileData(null); setExtraField1(''); setExtraField2('');
+      setErrors({});
+    } catch (err: any) {
+      alert(err?.message || 'Submission failed. Please try again.');
+    }
   };
 
   const toggleGO = (go: string) => setGoMapping(prev => prev.includes(go) ? prev.filter(g => g !== go) : [...prev, go]);
@@ -369,17 +377,22 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ defaultTab }
           {/* GO Mapping */}
           <div>
             <label className="block text-xs font-semibold text-[#2F2A26] mb-2">Map to Graduate Outcomes</label>
-            <div className="flex flex-wrap gap-2">
-              {['GO-1','GO-2','GO-3','GO-4','GO-5','GO-6'].map(go => (
+            <div className="flex flex-col gap-1.5">
+              {[
+                { code: 'GO-1', label: 'GO-1: Engineering Knowledge' },
+                { code: 'GO-2', label: 'GO-2: Professional Ethics' },
+                { code: 'GO-3', label: 'GO-3: Industry Placement' },
+                { code: 'GO-4', label: 'GO-4: Research & Innovation' },
+              ].map(item => (
                 <button
-                  key={go} type="button" onClick={() => toggleGO(go)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                    goMapping.includes(go)
-                      ? 'bg-[#664930] text-white border-[#664930]'
-                      : 'border-[#CCBEB1]/40 text-[#6B7280] hover:border-[#997E67]'
+                  key={item.code} type="button" onClick={() => toggleGO(item.code)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border text-left transition-all cursor-pointer ${
+                    goMapping.includes(item.code)
+                      ? 'bg-[#664930] text-white border-[#664930] shadow-sm'
+                      : 'bg-[#FAF8F5] border-[#CCBEB1]/40 text-[#2F2A26] hover:border-[#997E67]'
                   }`}
                 >
-                  {go}
+                  {item.label}
                 </button>
               ))}
             </div>
@@ -387,7 +400,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ defaultTab }
           </div>
           <FileUpload
             label="Upload Document / Certificate"
-            onFileSelect={(name, size) => setFileData({ name, size })}
+            onFileSelect={setFileData}
             selectedFile={fileData}
             error={errors.file}
           />

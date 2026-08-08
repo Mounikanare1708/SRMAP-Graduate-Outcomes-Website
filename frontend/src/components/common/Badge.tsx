@@ -62,11 +62,10 @@ interface GOBadgeProps {
 
 const outcomeTooltips: Record<string, string> = {
   'GO-1': 'Engineering Knowledge: Core science & engineering fundamentals.',
-  'GO-2': 'Problem Analysis: Analyze and substantiate complex problems.',
-  'GO-3': 'Design & Development: Create solutions with public health & safety considerations.',
-  'GO-4': 'Conduct Investigations: Use research-based design and experiments.',
-  'GO-5': 'Modern Tool Usage: Apply predictions and modeling via engineering/IT software.',
-  'GO-6': 'Engineer & Society: Analyze societal, health, and legal contexts.'
+  'GO-2': 'Professional Ethics: Demonstrate integrity and ethical responsibility in professional practice.',
+  'GO-3': 'Industry Placement: Secure employment or pursue higher studies upon graduation.',
+  'GO-4': 'Conduct Innovations: Use research-based design and experiments.',
+  
 };
 
 export const GOBadge: React.FC<GOBadgeProps> = ({ code, showTooltip = true }) => {

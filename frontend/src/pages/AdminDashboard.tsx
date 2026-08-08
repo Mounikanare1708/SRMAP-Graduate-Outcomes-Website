@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { User, UserRole, GraduateOutcome, Department } from '../utils/mockData';
 import { Button } from '../components/common/Button';
@@ -16,18 +16,53 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) => {
   const { 
-    user, users, addUser, deleteUser, 
+    user, users, addUser, updateUser, deleteUser, 
     outcomes, updateOutcomeThreshold, 
     departments, updateDepartment,
     auditLogs
   } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'outcomes' | 'logs'>(defaultTab);
+  const [apiUsers, setApiUsers] = useState<any[]>([]);
+  const [apiStats, setApiStats] = useState({ students: 0, faculty: 0, depts: 0, logs: 0 });
+  const [apiLoaded, setApiLoaded] = useState(false);
+
+  // Load real users from backend API
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const { default: api } = await import('../utils/api');
+        const [usersRes, logsRes] = await Promise.allSettled([
+          api.get('/admin/users?limit=500'),
+          api.get('/admin/logs?limit=10'),
+        ]);
+
+        if (usersRes.status === 'fulfilled' && usersRes.value.data.success) {
+          const fetched = usersRes.value.data.users || [];
+          setApiUsers(fetched);
+          setApiStats(prev => ({
+            ...prev,
+            students: fetched.filter((u: any) => u.role === 'student').length,
+            faculty: fetched.filter((u: any) => u.role === 'faculty' || u.role === 'hod').length,
+          }));
+          setApiLoaded(true);
+        }
+        if (logsRes.status === 'fulfilled' && logsRes.value.data.success) {
+          setApiStats(prev => ({ ...prev, logs: logsRes.value.data.total || logsRes.value.data.logs?.length || 0 }));
+        }
+      } catch (err) {
+        console.warn('Admin API unavailable, using local state.');
+      }
+    };
+    loadData();
+  }, []);
 
   // Sync tab state when route updates
   React.useEffect(() => {
     setActiveTab(defaultTab);
   }, [defaultTab]);
+
+  const [tableFilter, setTableFilter] = useState('all');
 
   // Modal open states
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -45,11 +80,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) =>
   const [selectedOutcomeCode, setSelectedOutcomeCode] = useState('');
   const [outcomeThreshold, setOutcomeThreshold] = useState<number>(75);
 
-  // Calculate global statistics widgets
-  const studentCount = users.filter(u => u.role === 'student').length;
-  const facultyCount = users.filter(u => u.role === 'faculty').length;
+  // Edit User Form States
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editRole, setEditRole] = useState<UserRole>('student');
+  const [editDept, setEditDept] = useState('');
+  const [editRegNo, setEditRegNo] = useState('');
+  const [editDesignation, setEditDesignation] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editBatch, setEditBatch] = useState('');
+  const [editProgram, setEditProgram] = useState('');
+
+  const handleOpenEditUser = (u: User) => {
+    setEditingUser(u);
+    setEditName(u.name || '');
+    setEditEmail(u.email || '');
+    setEditRole(u.role || 'student');
+    setEditDept(u.department || 'Computer Science & Engineering');
+    setEditRegNo(u.regNo || '');
+    setEditDesignation(u.designation || '');
+    setEditPhone(u.phone || '');
+    setEditBatch(u.batch || '');
+    setEditProgram(u.program || '');
+  };
+
+  const handleSaveUserEdits = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    updateUser(editingUser.id, {
+      name: editName,
+      email: editEmail,
+      role: editRole,
+      department: editDept,
+      regNo: editRegNo,
+      designation: editDesignation,
+      phone: editPhone,
+      batch: editBatch,
+      program: editProgram
+    });
+    setEditingUser(null);
+  };
+
+  // Use API data if loaded, fallback to local state
+  const displayUsers = apiLoaded ? apiUsers : users;
+  const studentCount = apiLoaded ? apiStats.students : users.filter(u => u.role === 'student').length;
+  const facultyCount = apiLoaded ? apiStats.faculty : users.filter(u => u.role === 'faculty').length;
   const totalDepts = departments.length;
-  const totalSystemLogs = auditLogs.length;
+  const totalSystemLogs = apiLoaded ? apiStats.logs : auditLogs.length;
 
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +140,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) =>
       department: userRole !== 'admin' ? userDept : undefined,
       regNo: userRole === 'student' ? userRegNo || `AP211100${Math.floor(Math.random()*800000+100000)}` : undefined,
       designation: userRole === 'faculty' || userRole === 'hod' ? userDesignation || 'Assistant Professor' : undefined,
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=120'
     });
 
     // Reset fields
@@ -101,23 +178,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) =>
         </Button>
       </div>
 
-      {/* Admin metrics grid */}
+      {/* Admin metrics grid — each card is clickable and navigates to the relevant tab */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Registered Students', value: studentCount + 1300, icon: <Users size={20} className="text-mocha" /> },
-          { label: 'Faculty Members', value: facultyCount + 80, icon: <ShieldCheck size={20} className="text-taupe" /> },
-          { label: 'Total Departments', value: totalDepts, icon: <Building2 size={20} className="text-walnut" /> },
-          { label: 'System Action Logs', value: totalSystemLogs, icon: <ScrollText size={20} className="text-pending" /> }
+          { label: 'Registered Students', value: studentCount, icon: <Users size={20} className="text-mocha" />, tab: 'users' as const, filter: 'student' },
+          { label: 'Faculty Members', value: facultyCount, icon: <ShieldCheck size={20} className="text-taupe" />, tab: 'users' as const, filter: 'faculty' },
+          { label: 'Total Departments', value: totalDepts, icon: <Building2 size={20} className="text-walnut" />, tab: 'outcomes' as const, filter: '' },
+          { label: 'System Action Logs', value: totalSystemLogs, icon: <ScrollText size={20} className="text-pending" />, tab: 'logs' as const, filter: '' },
         ].map((w, index) => (
-          <div key={index} className="p-4 rounded-xl border border-taupe/20 bg-white shadow-sm flex items-center justify-between text-left">
+          <button
+            key={index}
+            onClick={() => {
+              setActiveTab(w.tab);
+              if (w.filter) setTableFilter(w.filter);
+            }}
+            className="p-4 rounded-xl border border-taupe/20 bg-white shadow-sm flex items-center justify-between text-left w-full cursor-pointer hover:shadow-md hover:border-walnut/30 transition-all duration-200 group"
+          >
             <div>
               <p className="text-[10px] text-secondary-text uppercase font-bold tracking-wider">{w.label}</p>
-              <p className="text-xl font-bold font-heading text-primary-text mt-1.5">{w.value}</p>
+              <p className="text-xl font-bold font-heading text-primary-text mt-1.5 group-hover:text-walnut transition-colors">{w.value}</p>
             </div>
-            <div className="p-2.5 rounded-lg bg-bg-base border border-taupe/15">
+            <div className="p-2.5 rounded-lg bg-bg-base border border-taupe/15 group-hover:bg-cream/50 transition-colors">
               {w.icon}
             </div>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -218,10 +302,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) =>
           </div>
 
           <Table
-            data={users}
+            data={displayUsers}
             searchPlaceholder="Search users by name/email..."
             searchField={(row) => row.name + ' ' + row.email}
             filterField={(row) => row.role}
+            defaultFilterValue={tableFilter}
+            onFilterChange={(val) => setTableFilter(val)}
             filterOptions={[
               { value: 'student', label: 'Students' },
               { value: 'faculty', label: 'Faculty' },
@@ -233,11 +319,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) =>
                 header: 'User details',
                 accessor: (row) => (
                   <div className="flex items-center space-x-2.5 text-left">
-                    <img
-                      src={row.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=120'}
-                      alt={row.name}
-                      className="w-8.5 h-8.5 rounded-full object-cover border border-taupe/30"
-                    />
+                    {row.avatar ? (
+                      <img
+                        src={row.avatar}
+                        alt={row.name}
+                        className="w-8.5 h-8.5 rounded-full object-cover border border-taupe/30"
+                      />
+                    ) : (
+                      <div className="w-8.5 h-8.5 rounded-full border border-taupe/30 bg-cream flex items-center justify-center">
+                        <span className="text-sm font-extrabold text-walnut">{row.name?.charAt(0)}</span>
+                      </div>
+                    )}
                     <div>
                       <p className="font-bold text-primary-text">{row.name}</p>
                       <p className="text-[10px] text-secondary-text">{row.email}</p>
@@ -264,17 +356,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) =>
               {
                 header: 'Actions',
                 accessor: (row) => (
-                  <button
-                    onClick={() => {
-                      if (confirm(`Are you sure you want to delete user ${row.name}?`)) {
-                        deleteUser(row.id);
-                      }
-                    }}
-                    className="p-1.5 rounded hover:bg-rejected-light text-rejected transition-colors cursor-pointer"
-                    title="Delete user"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  <div className="flex space-x-1">
+                    <button
+                      onClick={() => handleOpenEditUser(row)}
+                      className="p-1.5 rounded hover:bg-taupe/20 text-walnut transition-colors cursor-pointer"
+                      title="Edit user details"
+                    >
+                      <Edit2 size={14} />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(`Are you sure you want to delete user ${row.name}?`)) {
+                          deleteUser(row.id);
+                        }
+                      }}
+                      className="p-1.5 rounded hover:bg-rejected-light text-rejected transition-colors cursor-pointer"
+                      title="Delete user"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 )
               }
             ]}
@@ -455,6 +556,90 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ defaultTab }) =>
               Cancel
             </Button>
             <Button type="submit">Create Account</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ======================================= */}
+      {/* MODAL: EDIT USER DETAILS */}
+      {/* ======================================= */}
+      <Modal
+        isOpen={!!editingUser}
+        onClose={() => setEditingUser(null)}
+        title={`Edit Details - ${editingUser?.name}`}
+      >
+        <form onSubmit={handleSaveUserEdits} className="space-y-4 text-left">
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Full Name"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              required
+            />
+            <Input
+              label="Email Address"
+              type="email"
+              value={editEmail}
+              onChange={(e) => setEditEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="User Role"
+              value={editRole}
+              onChange={(e) => setEditRole(e.target.value as UserRole)}
+              options={[
+                { value: 'student', label: 'Student' },
+                { value: 'faculty', label: 'Faculty' },
+                { value: 'hod', label: 'HOD' },
+                { value: 'admin', label: 'Administrator' },
+              ]}
+            />
+            <Select
+              label="Department"
+              value={editDept}
+              onChange={(e) => setEditDept(e.target.value)}
+              options={departments.map((d) => ({ value: d.name, label: d.name }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Registration / Employee ID"
+              value={editRegNo}
+              onChange={(e) => setEditRegNo(e.target.value)}
+            />
+            <Input
+              label="Phone Number"
+              value={editPhone}
+              onChange={(e) => setEditPhone(e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Batch / Year"
+              value={editBatch}
+              onChange={(e) => setEditBatch(e.target.value)}
+            />
+            <Input
+              label="Program / Designation"
+              value={editRole === 'student' ? editProgram : editDesignation}
+              onChange={(e) => editRole === 'student' ? setEditProgram(e.target.value) : setEditDesignation(e.target.value)}
+            />
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-4 border-t border-taupe/15">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditingUser(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit">Save User Edits</Button>
           </div>
         </form>
       </Modal>

@@ -12,23 +12,49 @@ import {
 
 type ProfileTab = 'info' | 'security' | 'phone';
 
+import { useLocation } from 'react-router-dom';
+
 export const ProfilePage: React.FC = () => {
-  const { user, updateUserProfile, changePassword, verifyPhoneOTP } = useAuth();
+  const location = useLocation();
+  const { user, updateUserProfile, uploadAvatar, deleteAvatar, changePassword, verifyPhoneOTP } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<ProfileTab>('info');
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(location.state?.edit === true);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Form fields
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
-  const [department] = useState(user?.department || '');
-  const [batch] = useState(user?.batch || '');
-  const [program] = useState(user?.program || '');
-  const [gradYear] = useState(user?.gradYear || '');
-  const [regNo] = useState(user?.regNo || '');
+  const [department, setDepartment] = useState(user?.department || '');
+  const [batch, setBatch] = useState(user?.batch || '');
+  const [program, setProgram] = useState(user?.program || '');
+  const [gradYear, setGradYear] = useState(user?.gradYear || '');
+  const [regNo, setRegNo] = useState(user?.regNo || '');
+  const [designation, setDesignation] = useState(user?.designation || '');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(user?.avatar || null);
+
+  React.useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setPhone(user.phone || '');
+      setEmail(user.email || '');
+      setDepartment(user.department || '');
+      setBatch(user.batch || '');
+      setProgram(user.program || '');
+      setGradYear(user.gradYear || '');
+      setRegNo(user.regNo || '');
+      setDesignation(user.designation || '');
+      setAvatarPreview(user.avatar || null);
+    }
+  }, [user]);
+
+  React.useEffect(() => {
+    if (location.state?.edit === true) {
+      setIsEditing(true);
+      setActiveTab('info');
+    }
+  }, [location.state]);
 
   // Security tab
   const [currentPwd, setCurrentPwd] = useState('');
@@ -55,33 +81,54 @@ export const ProfilePage: React.FC = () => {
     { label: 'My Profile' }
   ];
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) return;
     const reader = new FileReader();
     reader.onload = (ev) => setAvatarPreview(ev.target?.result as string);
     reader.readAsDataURL(file);
+
+    const newUrl = await uploadAvatar(file);
+    if (newUrl) {
+      setAvatarPreview(newUrl);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    }
   };
 
-  const handleSaveProfile = () => {
-    updateUserProfile({ name, phone, email, avatar: avatarPreview || undefined });
+  const handleSaveProfile = async () => {
+    await updateUserProfile({ 
+      name, phone, email, department, batch, program, gradYear, regNo, designation,
+      avatar: avatarPreview || undefined 
+    });
     setIsEditing(false);
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
   const handleCancelEdit = () => {
-    setName(user?.name || '');
-    setPhone(user?.phone || '');
-    setEmail(user?.email || '');
-    setAvatarPreview(user?.avatar || null);
+    if (user) {
+      setName(user.name || '');
+      setPhone(user.phone || '');
+      setEmail(user.email || '');
+      setDepartment(user.department || '');
+      setBatch(user.batch || '');
+      setProgram(user.program || '');
+      setGradYear(user.gradYear || '');
+      setRegNo(user.regNo || '');
+      setDesignation(user.designation || '');
+      setAvatarPreview(user.avatar || null);
+    }
     setIsEditing(false);
   };
 
-  const handleDeleteAvatar = () => {
+  const handleDeleteAvatar = async () => {
+    await deleteAvatar();
     setAvatarPreview(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+    setSaveSuccess(true);
+    setTimeout(() => setSaveSuccess(false), 3000);
   };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
@@ -199,26 +246,26 @@ export const ProfilePage: React.FC = () => {
                 </div>
               )}
             </div>
-            {isEditing && (
-              <div className="absolute -bottom-1 -right-1 flex space-x-1">
+            <div className="absolute -bottom-1 -right-1 flex space-x-1">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-7 h-7 bg-[#664930] rounded-lg flex items-center justify-center text-white hover:bg-[#997E67] transition-colors cursor-pointer shadow-md"
+                title="Upload or change photo"
+              >
+                <Camera size={13} />
+              </button>
+              {avatarPreview && (
                 <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-7 h-7 bg-[#664930] rounded-lg flex items-center justify-center text-white hover:bg-[#997E67] transition-colors cursor-pointer shadow-md"
-                  title="Upload photo"
+                  type="button"
+                  onClick={handleDeleteAvatar}
+                  className="w-7 h-7 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600 transition-colors cursor-pointer shadow-md"
+                  title="Remove photo"
                 >
-                  <Camera size={13} />
+                  <Trash2 size={12} />
                 </button>
-                {avatarPreview && (
-                  <button
-                    onClick={handleDeleteAvatar}
-                    className="w-7 h-7 bg-red-500 rounded-lg flex items-center justify-center text-white hover:bg-red-600 transition-colors cursor-pointer shadow-md"
-                    title="Remove photo"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+            </div>
             <input
               ref={fileInputRef}
               type="file"
@@ -298,29 +345,43 @@ export const ProfilePage: React.FC = () => {
 
             {isEditing ? (
               <div className="space-y-4">
+                {/* Common fields for all roles */}
                 <div className="grid grid-cols-2 gap-4">
                   <Input label="Full Name" value={name} onChange={e => setName(e.target.value)} icon={<User size={15} />} />
                   <Input label="Phone Number" value={phone} onChange={e => setPhone(e.target.value)} icon={<Phone size={15} />} />
                 </div>
                 <Input label="Email Address" value={email} onChange={e => setEmail(e.target.value)} icon={<Mail size={15} />} type="email" />
-                <div className="grid grid-cols-2 gap-4">
-                  <Input label="Department" value={department} disabled icon={<Building2 size={15} />} />
-                  <Input label="Program" value={program || 'B.Tech'} disabled icon={<GraduationCap size={15} />} />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <Input label="Registration No." value={regNo} disabled icon={<Hash size={15} />} />
-                  <Input label="Batch / Year" value={batch} disabled icon={<Calendar size={15} />} />
-                </div>
-                <p className="text-[10px] text-[#6B7280] bg-[#FAF8F5] border border-[#CCBEB1]/20 rounded-lg p-3">
-                  <AlertCircle size={10} className="inline mr-1.5 text-[#997E67]" />
-                  Registration Number, Department, Program, and Batch are managed by the SRM registrar and cannot be edited here.
-                </p>
+
+                {/* Student-specific fields */}
+                {user?.role === 'student' && (
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <Input label="Department" value={department} onChange={e => setDepartment(e.target.value)} icon={<Building2 size={15} />} />
+                      <Input label="Program" value={program} onChange={e => setProgram(e.target.value)} icon={<GraduationCap size={15} />} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <Input label="Registration / ID No." value={regNo} onChange={e => setRegNo(e.target.value)} icon={<Hash size={15} />} />
+                      <Input label="Batch / Year" value={batch} onChange={e => setBatch(e.target.value)} icon={<Calendar size={15} />} />
+                    </div>
+                    <Input label="Graduation Year" value={gradYear} onChange={e => setGradYear(e.target.value)} icon={<Calendar size={15} />} />
+                  </>
+                )}
+
+                {/* Faculty / HOD specific fields */}
+                {(user?.role === 'faculty' || user?.role === 'hod') && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Input label="Department" value={department} onChange={e => setDepartment(e.target.value)} icon={<Building2 size={15} />} />
+                    <Input label="Designation" value={designation} onChange={e => setDesignation(e.target.value)} icon={<User size={15} />} placeholder="e.g. Assistant Professor" />
+                  </div>
+                )}
+
+                {/* Admin: no extra fields needed */}
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <InfoRow icon={<User size={15} />} label="Full Name" value={user?.name} />
-                  <InfoRow icon={<Hash size={15} />} label="Reg. Number" value={user?.regNo} />
+                  <InfoRow icon={<Hash size={15} />} label="Reg. / ID Number" value={user?.regNo} />
                   <InfoRow icon={<Mail size={15} />} label="Email" value={user?.email} verified={user?.emailVerified} />
                   <InfoRow icon={<Phone size={15} />} label="Phone" value={user?.phone} verified={user?.phoneVerified} />
                   <InfoRow icon={<Building2 size={15} />} label="Department" value={user?.department} />

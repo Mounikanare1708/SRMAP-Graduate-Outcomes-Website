@@ -15,10 +15,10 @@ type ForgotStep = 'email' | 'otp' | 'reset' | 'success';
 
 // ─── Preset credentials per role ───────────────────────────────────────────────
 const ROLE_PRESETS: Record<string, { email: string; password: string; label: string; sub: string }> = {
-  student:  { email: 'student@srmap.edu.in',  password: 'password123', label: 'Student',       sub: 'B.Tech · CSE · 2026' },
-  faculty:  { email: 'faculty@srmap.edu.in',  password: 'password123', label: 'Faculty',       sub: 'Assoc. Professor · CSE' },
-  hod:      { email: 'hod@srmap.edu.in',       password: 'password123', label: 'HOD',           sub: 'Head of Dept · CSE' },
-  admin:    { email: 'admin@srmap.edu.in',     password: 'password123', label: 'Admin',         sub: 'System Administrator' },
+  student:  { email: 'student@srmap.edu.in',  password: 'Student@123', label: 'Student',       sub: 'B.Tech · CSE · 2025' },
+  faculty:  { email: 'faculty@srmap.edu.in',  password: 'Faculty@123', label: 'Faculty',       sub: 'Assoc. Professor · CSE' },
+  hod:      { email: 'hod@srmap.edu.in',       password: 'HOD@123456',  label: 'HOD',           sub: 'Head of Dept · CSE' },
+  admin:    { email: 'admin@srmap.edu.in',     password: 'HOD@123456',  label: 'Admin',         sub: 'System Administrator' },
 };
 
 const ROLE_ICONS: Record<string, React.ReactNode> = {
@@ -38,11 +38,10 @@ const ROLE_DASHBOARD: Record<string, string> = {
 // ─── Graduate Outcome data for the left panel ──────────────────────────────────
 const GO_ITEMS = [
   { code: 'GO-1', score: 82, label: 'Engineering Knowledge' },
-  { code: 'GO-2', score: 75, label: 'Problem Analysis' },
-  { code: 'GO-3', score: 88, label: 'Design & Development' },
-  { code: 'GO-4', score: 79, label: 'Research & Investigation' },
-  { code: 'GO-5', score: 91, label: 'Modern Tool Usage' },
-  { code: 'GO-6', score: 84, label: 'Engineer & Society' },
+  { code: 'GO-2', score: 75, label: 'Professional Ethics' },
+  { code: 'GO-3', score: 88, label: 'Industry Placement' },
+  { code: 'GO-4', score: 79, label: 'Research & Innovation' },
+  
 ];
 
 // ─── Reusable field wrapper ─────────────────────────────────────────────────────
@@ -115,7 +114,7 @@ const OTPInput: React.FC<{ value: string; onChange: (v: string) => void }> = ({ 
     const arr = value.split('');
     arr[i] = digit;
     const next = arr.join('').padEnd(6, '').slice(0, 6);
-    onChange(next.trimEnd ? next.replace(/\s/g, '') : next);
+    onChange(next.trimEnd ? next.trimEnd().replace(/\\s/g, '') : next);
     if (digit && i < 5) (document.getElementById(`otp-${i + 1}`) as HTMLInputElement)?.focus();
   };
 
@@ -483,6 +482,259 @@ const LeftPanel: React.FC = () => {
   );
 };
 
+// ─── Register Modal ─────────────────────────────────────────────────────────────
+const RegisterModal: React.FC<{
+  onClose: () => void;
+  onSuccess: (email: string, pass: string, role: UserRole) => void;
+}> = ({ onClose, onSuccess }) => {
+  const { registerUser } = useAuth();
+  const [role, setRole] = useState<'Student' | 'Faculty' | 'HOD' | 'Admin'>('Student');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
+  const [departmentCode, setDepartmentCode] = useState('CSE');
+
+  // Student fields
+  const [registrationNo, setRegistrationNo] = useState('');
+  const [program, setProgram] = useState('B.Tech CSE');
+  const [batch, setBatch] = useState('2021-2025');
+  const [gradYear, setGradYear] = useState('2025');
+
+  // Faculty / HOD fields
+  const [designation, setDesignation] = useState('Assistant Professor');
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (!fullName.trim()) return setError('Full name is required.');
+    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) return setError('Valid email is required.');
+    if (password.length < 6) return setError('Password must be at least 6 characters.');
+
+    if (role === 'Student' && !registrationNo.trim()) {
+      return setError('Registration number is required.');
+    }
+
+    setLoading(true);
+
+    const payload: any = {
+      fullName,
+      email,
+      password,
+      role,
+      phone: phone || null,
+      departmentCode,
+    };
+
+    if (role === 'Student') {
+      payload.registrationNo = registrationNo;
+      payload.program = program;
+      payload.batch = batch;
+      payload.gradYear = parseInt(gradYear, 10) || 2025;
+    } else if (role === 'Faculty' || role === 'HOD') {
+      payload.designation = designation;
+    } else if (role === 'Admin') {
+      payload.designation = 'System Administrator';
+    }
+
+    const res = await registerUser(payload);
+    setLoading(false);
+
+    if (res.success) {
+      onSuccess(email, password, role.toLowerCase() as UserRole);
+    } else {
+      setError(res.message);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2A26]/50 backdrop-blur-sm p-4 overflow-y-auto"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.92, y: 24 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.92, y: 24 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+        onClick={e => e.stopPropagation()}
+        className="bg-white rounded-2xl shadow-2xl border border-[#CCBEB1]/20 w-full max-w-md p-6 my-8 max-h-[90vh] overflow-y-auto text-left"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-extrabold font-heading text-[#2F2A26]">Create New Account</h3>
+            <p className="text-xs text-[#6B7280]">Register a new user profile for SRM GO Portal</p>
+          </div>
+          <button onClick={onClose} className="text-[#997E67] hover:text-[#2F2A26] font-bold text-sm">✕</button>
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 p-3 mb-4 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold">
+            <AlertCircle size={14} className="flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleRegister} noValidate className="space-y-3">
+          {/* Role selector */}
+          <Field label="Register As">
+            <div className="grid grid-cols-4 gap-1.5">
+              {(['Student', 'Faculty', 'HOD', 'Admin'] as const).map(r => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRole(r)}
+                  className={`py-2 px-1 text-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    role === r
+                      ? 'bg-[#664930] text-white shadow-sm'
+                      : 'bg-[#FAF8F5] text-[#6B7280] hover:text-[#2F2A26] border border-[#CCBEB1]/30'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </Field>
+
+          <Field label="Full Name">
+            <input
+              type="text"
+              value={fullName}
+              onChange={e => setFullName(e.target.value)}
+              placeholder="e.g. Aarav Sharma"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Email Address">
+              <input
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="name@srmap.edu.in"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+              />
+            </Field>
+
+            <Field label="Password">
+              <input
+                type="password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="Min 6 characters"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Department">
+              <select
+                value={departmentCode}
+                onChange={e => setDepartmentCode(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+              >
+                <option value="CSE">CSE (Computer Science)</option>
+                <option value="ECE">ECE (Electronics)</option>
+                <option value="ME">ME (Mechanical)</option>
+              </select>
+            </Field>
+
+            <Field label="Phone Number (Optional)">
+              <input
+                type="text"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+              />
+            </Field>
+          </div>
+
+          {/* Role specific inputs */}
+          {role === 'Student' && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Registration Number">
+                  <input
+                    type="text"
+                    value={registrationNo}
+                    onChange={e => setRegistrationNo(e.target.value)}
+                    placeholder="e.g. AP21110010999"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+                  />
+                </Field>
+
+                <Field label="Program">
+                  <input
+                    type="text"
+                    value={program}
+                    onChange={e => setProgram(e.target.value)}
+                    placeholder="B.Tech CSE"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label="Batch">
+                  <input
+                    type="text"
+                    value={batch}
+                    onChange={e => setBatch(e.target.value)}
+                    placeholder="2021-2025"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+                  />
+                </Field>
+
+                <Field label="Graduation Year">
+                  <input
+                    type="number"
+                    value={gradYear}
+                    onChange={e => setGradYear(e.target.value)}
+                    placeholder="2025"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+                  />
+                </Field>
+              </div>
+            </>
+          )}
+
+          {(role === 'Faculty' || role === 'HOD') && (
+            <Field label="Designation">
+              <input
+                type="text"
+                value={designation}
+                onChange={e => setDesignation(e.target.value)}
+                placeholder={role === 'HOD' ? 'Head of Department' : 'Associate Professor'}
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CCBEB1]/40 rounded-xl text-[#2F2A26] placeholder:text-[#CCBEB1] focus:outline-none focus:border-[#664930] focus:ring-2 focus:ring-[#664930]/10 transition-all"
+              />
+            </Field>
+          )}
+
+          <div className="pt-2">
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#664930] hover:bg-[#7a5a3a] text-white font-extrabold rounded-xl text-sm transition-all cursor-pointer shadow-lg shadow-[#664930]/20 disabled:opacity-60"
+            >
+              {loading ? <RefreshCw size={15} className="animate-spin" /> : 'Complete Registration'}
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  );
+};
+
 // ─── MAIN LOGIN PAGE ───────────────────────────────────────────────────────────
 export const Login: React.FC = () => {
   const { login, isAuthenticated, user } = useAuth();
@@ -496,6 +748,7 @@ export const Login: React.FC = () => {
   const [errors, setErrors]   = useState<{ email?: string; password?: string; general?: string }>({});
   const [loading, setLoading] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -536,13 +789,21 @@ export const Login: React.FC = () => {
       if (ok) {
         navigate(ROLE_DASHBOARD[selectedRole] || '/public');
       } else {
-        setErrors({ general: 'Invalid credentials for this role. Use the preset email / password123.' });
+        setErrors({ general: 'Invalid credentials for this role.' });
       }
     } catch {
       setErrors({ general: 'An unexpected error occurred. Please try again.' });
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRegisterSuccess = (regEmail: string, regPass: string, regRole: UserRole) => {
+    setShowRegister(false);
+    setSelectedRole(regRole);
+    setEmail(regEmail);
+    setPassword(regPass);
+    alert('Account created successfully! Click "Sign in" to log in with your new account.');
   };
 
   const roles = Object.entries(ROLE_PRESETS) as [UserRole, typeof ROLE_PRESETS[string]][];
@@ -575,9 +836,18 @@ export const Login: React.FC = () => {
           <div className="bg-white rounded-2xl border border-[#CCBEB1]/20 shadow-xl shadow-[#664930]/5 p-7 md:p-8">
 
             {/* Heading */}
-            <div className="mb-6">
-              <h2 className="text-xl font-extrabold font-heading text-[#2F2A26]">Sign In</h2>
-              <p className="text-xs text-[#6B7280] mt-1">Select your role, then enter your credentials.</p>
+            <div className="mb-6 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-extrabold font-heading text-[#2F2A26]">Sign In</h2>
+                <p className="text-xs text-[#6B7280] mt-1">Select your role, then enter your credentials.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRegister(true)}
+                className="text-xs font-bold text-[#664930] hover:text-[#997E67] bg-[#FFDBBB]/30 hover:bg-[#FFDBBB]/50 border border-[#CCBEB1]/30 px-3 py-1.5 rounded-xl transition-all cursor-pointer"
+              >
+                + Register New Account
+              </button>
             </div>
 
             {/* Role Selector */}
@@ -732,17 +1002,29 @@ export const Login: React.FC = () => {
             {/* Public portal button */}
             <button
               onClick={() => navigate('/public')}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-[#CCBEB1]/30 bg-[#FAF8F5] text-xs font-bold text-[#6B7280] hover:border-[#997E67]/40 hover:text-[#2F2A26] transition-all cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-[#CCBEB1]/30 bg-[#FAF8F5] text-xs font-bold text-[#6B7280] hover:border-[#997E67]/40 hover:text-[#2F2A26] transition-all cursor-pointer mb-3"
             >
               <Globe size={14} />
               <span>Browse Public Statistics Portal</span>
             </button>
+
+            {/* Register link */}
+            <p className="text-center text-xs text-[#6B7280]">
+              Don't have an account?{' '}
+              <button
+                type="button"
+                onClick={() => setShowRegister(true)}
+                className="font-extrabold text-[#664930] hover:text-[#997E67] underline transition-colors cursor-pointer"
+              >
+                Register New Account
+              </button>
+            </p>
           </div>
 
           {/* Demo hint */}
           <div className="mt-4 p-3 rounded-xl bg-amber-50/80 border border-amber-200/60 text-xs text-amber-700">
-            <p className="font-bold mb-1 flex items-center gap-1.5"><Award size={12} /> Demo Mode — Quick Login</p>
-            <p className="text-amber-600/80">Click any role card above to auto-fill credentials. Password is <strong>password123</strong> for all roles.</p>
+            <p className="font-bold mb-1 flex items-center gap-1.5"><Award size={12} /> Live Backend & Demo Mode</p>
+            <p className="text-amber-600/80">Click any role card to auto-fill preset credentials, or click <strong>Register New Account</strong> to register a new user.</p>
           </div>
 
           <p className="text-center text-[10px] text-[#CCBEB1] mt-4">
@@ -751,9 +1033,10 @@ export const Login: React.FC = () => {
         </motion.div>
       </div>
 
-      {/* Forgot Password Modal */}
+      {/* Modals */}
       <AnimatePresence>
         {showForgot && <ForgotPasswordModal onClose={() => setShowForgot(false)} />}
+        {showRegister && <RegisterModal onClose={() => setShowRegister(false)} onSuccess={handleRegisterSuccess} />}
       </AnimatePresence>
     </div>
   );

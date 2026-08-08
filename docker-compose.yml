@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  mysql-db:
+    image: mysql:8
+    container_name: graduate-outcomes-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: graduate_outcomes
+    ports:
+      - "3306:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+      # Mount the schema file to auto-initialize the database
+      - ./database/schema_v2.sql:/docker-entrypoint-initdb.d/schema_v2.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: graduate-outcomes-api
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - NODE_ENV=development
+      - DB_HOST=mysql-db
+      - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASSWORD=password
+      - DB_NAME=graduate_outcomes
+      - JWT_ACCESS_SECRET=docker_jwt_access_secret_key
+      - JWT_REFRESH_SECRET=docker_jwt_refresh_secret_key
+      - JWT_ACCESS_EXPIRY=15m
+      - JWT_REFRESH_EXPIRY=7d
+      # SMTP and Cloudinary can be configured here as needed
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+
+volumes:
+  db-data:
